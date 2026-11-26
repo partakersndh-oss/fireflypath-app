@@ -1,0 +1,66 @@
+// npx cap add android 다음에 실행: 광고 앱 ID, 광고 ID 권한, 세로 화면, 버전, 서명, 한국어 앱 이름을 넣습니다.
+// 환경 변수: ADMOB_APP_ID, VERSION_CODE, VERSION_NAME, KEYSTORE_FILE, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD
+import fs from 'node:fs';
+import path from 'node:path';
+
+const TEST_ADMOB_APP_ID = 'ca-app-pub-3940256099942544~3347511713'; // 구글 공식 테스트 앱 ID
+const env = process.env;
+const admobAppId = (env.ADMOB_APP_ID || '').trim() || TEST_ADMOB_APP_ID;
+const versionCode = parseInt(env.VERSION_CODE || '1', 10);
+const versionName = (env.VERSION_NAME || '1.0.0').trim();
+if (!/^ca-app-pub-\d+~\d+$/.test(admobAppId)) throw new Error('ADMOB_APP_ID 형식이 틀렸어요 (ca-app-pub-숫자~숫자): ' + admobAppId);
+if (!(versionCode >= 1)) throw new Error('VERSION_CODE가 숫자가 아니에요');
+
+const root = path.resolve('android');
+const manifestPath = path.join(root, 'app/src/main/AndroidManifest.xml');
+const gradlePath = path.join(root, 'app/build.gradle');
+const must = (cond, msg) => { if (!cond) throw new Error('패치 실패: ' + msg); };
+
+// 1) AndroidManifest
+let m = fs.readFileSync(manifestPath, 'utf8');
+if (!m.includes('com.google.android.gms.ads.APPLICATION_ID')) {
+  must(m.includes('</application>'), '</application> 없음');
+  m = m.replace('</application>', `    <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="${admobAppId}" />\n    </application>`);
+}
+if (!m.includes('com.google.android.gms.permission.AD_ID')) {
+  m = m.replace('<uses-permission android:name="android.permission.INTERNET" />',
+    '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="com.google.android.gms.permission.AD_ID" />');
+  must(m.includes('permission.AD_ID'), 'AD_ID 권한 추가 실패');
+}
+if (!m.includes('android:screenOrientation')) {
+  m = m.replace('android:name=".MainActivity"', 'android:name=".MainActivity"\n            android:screenOrientation="portrait"');
+  must(m.includes('screenOrientation'), '세로 화면 설정 실패');
+}
+fs.writeFileSync(manifestPath, m);
+
+// 2) app/build.gradle: 버전 + 서명
+let g = fs.readFileSync(gradlePath, 'utf8');
+g = g.replace(/versionCode\s+\d+/, `versionCode ${versionCode}`).replace(/versionName\s+"[^"]*"/, `versionName "${versionName}"`);
+must(g.includes(`versionCode ${versionCode}`), 'versionCode 변경 실패');
+if (env.KEYSTORE_FILE) {
+  must(fs.existsSync(env.KEYSTORE_FILE), '키 파일 없음: ' + env.KEYSTORE_FILE);
+  if (!g.includes('signingConfigs')) {
+    g = g.replace('    buildTypes {', `    signingConfigs {
+        release {
+            storeFile file(System.getenv("KEYSTORE_FILE"))
+            storePassword System.getenv("KEYSTORE_PASSWORD")
+            keyAlias System.getenv("KEY_ALIAS") ?: "upload"
+            keyPassword System.getenv("KEY_PASSWORD") ?: System.getenv("KEYSTORE_PASSWORD")
+        }
+    }
+    buildTypes {`);
+    g = g.replace(/release \{\n(\s+)minifyEnabled false/, 'release {\n$1signingConfig signingConfigs.release\n$1minifyEnabled false');
+    must(g.includes('signingConfig signingConfigs.release'), '서명 설정 실패');
+  }
+} else {
+  console.warn('[주의] KEYSTORE_FILE 없음 → 서명하지 않은 빌드가 됩니다(구글 플레이 업로드 불가)');
+}
+fs.writeFileSync(gradlePath, g);
+
+// 3) 한국어 기기에서는 앱 이름을 '반딧불 길잡이'로
+const ko = path.join(root, 'app/src/main/res/values-ko');
+fs.mkdirSync(ko, { recursive: true });
+fs.writeFileSync(path.join(ko, 'strings.xml'), `<?xml version='1.0' encoding='utf-8'?>\n<resources>\n    <string name="app_name">반딧불 길잡이</string>\n    <string name="title_activity_main">반딧불 길잡이</string>\n</resources>\n`);
+
+console.log(`[patch-android] AdMob 앱 ID: ${admobAppId}${admobAppId === TEST_ADMOB_APP_ID ? ' (테스트용)' : ''}`);
+console.log(`[patch-android] versionCode ${versionCode}, versionName ${versionName}, 서명 ${env.KEYSTORE_FILE ? '있음' : '없음'}`);

@@ -1,0 +1,16 @@
+{
+  "appId": "com.uprising.fireflypath",
+  "appName": "Firefly Path",
+  "webDir": "www",
+  "backgroundColor": "#0a1830",
+  "android": {
+    "backgroundColor": "#0a1830"
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "css",
+      "style": "DARK",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}

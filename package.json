@@ -1,0 +1,19 @@
+{
+  "name": "fireflypath",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Firefly Path (반딧불 길잡이) - Capacitor Android wrapper",
+  "scripts": {
+    "patch-android": "node scripts/patch-android.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.6.3",
+    "@capacitor/core": "8.6.3",
+    "@capacitor-community/admob": "8.4.2",
+    "@capgo/native-purchases": "8.10.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^3.0.5",
+    "@capacitor/cli": "8.6.3"
+  }
+}
