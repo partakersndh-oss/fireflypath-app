@@ -1,0 +1,128 @@
+# 반딧불 길잡이 안드로이드 빌드
+# GitHub > Actions > "Android build" > Run workflow 에서 실행합니다.
+#   - make-upload-key : 처음 한 번만. 업로드 키(서명 키)를 만들어 다운로드 파일로 줍니다.
+#   - build-aab       : 구글 플레이에 올릴 .aab 와 휴대폰 설치용 .apk 를 만듭니다.
+name: Android build
+
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: "할 일 (build-aab = 빌드, make-upload-key = 처음 한 번 키 만들기)"
+        type: choice
+        options: [build-aab, make-upload-key]
+        default: build-aab
+      version_name:
+        description: "버전 이름 (예: 1.0.0) — 사용자에게 보이는 번호"
+        required: true
+        default: "1.0.0"
+
+jobs:
+  make-upload-key:
+    if: ${{ inputs.task == 'make-upload-key' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: 업로드 키 만들기
+        run: |
+          set -e
+          PASS=$(openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | head -c 24)
+          keytool -genkeypair -keystore upload-keystore.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass "$PASS" -keypass "$PASS" -dname "CN=uprising, O=uprising, C=KR"
+          mkdir -p out
+          cp upload-keystore.jks out/
+          base64 -w0 upload-keystore.jks > out/KEYSTORE_BASE64.txt
+          printf '%s' "$PASS" > out/KEYSTORE_PASSWORD.txt
+          keytool -list -v -keystore upload-keystore.jks -storepass "$PASS" | grep -E 'SHA1:|SHA256:' > out/fingerprints.txt || true
+          cat > out/README.txt <<'TXT'
+          1) KEYSTORE_BASE64.txt 내용 전체 -> GitHub Secrets 이름 KEYSTORE_BASE64
+          2) KEYSTORE_PASSWORD.txt 내용 -> GitHub Secrets 이름 KEYSTORE_PASSWORD
+          3) 이 폴더 전체(특히 upload-keystore.jks 와 비밀번호)를 안전한 곳에 백업하세요.
+             잃어버리면 같은 앱의 업데이트를 올리기 어려워집니다.
+          4) 백업 후 GitHub의 이 실행 기록(Actions run)은 삭제해도 됩니다.
+          TXT
+      - uses: actions/upload-artifact@v4
+        with:
+          name: upload-key-BACKUP-THIS
+          path: out/
+          retention-days: 1
+
+  build-aab:
+    if: ${{ inputs.task == 'build-aab' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 서명 키 확인
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::Secrets에 KEYSTORE_BASE64 / KEYSTORE_PASSWORD 가 없어요. 먼저 make-upload-key 를 실행하고 Secrets에 넣어 주세요."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload-keystore.jks"
+          test -s "$RUNNER_TEMP/upload-keystore.jks"
+
+      - name: 게임 파일 확인
+        run: |
+          test -f www/index.html || { echo "::error::www/index.html 이 없어요. 게임 HTML 파일을 www 폴더에 index.html 이름으로 올려 주세요."; exit 1; }
+          ls -la www
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: android-actions/setup-android@v3
+
+      - name: 패키지 설치
+        run: npm ci
+
+      - name: 안드로이드 프로젝트 만들기
+        run: |
+          rm -rf android
+          npx cap add android
+          npx @capacitor/assets generate --android --iconBackgroundColor '#0a1830' --iconBackgroundColorDark '#0a1830' --splashBackgroundColor '#0a1830' --splashBackgroundColorDark '#0a1830'
+
+      - name: 광고 ID · 권한 · 버전 · 서명 설정
+        env:
+          ADMOB_APP_ID: ${{ vars.ADMOB_APP_ID }}
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: ${{ inputs.version_name }}
+          KEYSTORE_FILE: ${{ runner.temp }}/upload-keystore.jks
+        run: node scripts/patch-android.mjs
+
+      - name: 웹 파일 복사
+        run: npx cap sync android
+
+      - name: 빌드 (.aab + .apk)
+        env:
+          KEYSTORE_FILE: ${{ runner.temp }}/upload-keystore.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: upload
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew --no-daemon bundleRelease assembleRelease
+
+      - name: 결과 이름 정리
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/bundle/release/app-release.aab "out/fireflypath-${{ inputs.version_name }}-vc${{ github.run_number }}.aab"
+          cp android/app/build/outputs/apk/release/app-release.apk "out/fireflypath-${{ inputs.version_name }}-vc${{ github.run_number }}.apk"
+          ls -la out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fireflypath-${{ inputs.version_name }}-vc${{ github.run_number }}
+          path: out/
+          retention-days: 14
