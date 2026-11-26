@@ -62,5 +62,22 @@ const ko = path.join(root, 'app/src/main/res/values-ko');
 fs.mkdirSync(ko, { recursive: true });
 fs.writeFileSync(path.join(ko, 'strings.xml'), `<?xml version='1.0' encoding='utf-8'?>\n<resources>\n    <string name="app_name">반딧불 길잡이</string>\n    <string name="title_activity_main">반딧불 길잡이</string>\n</resources>\n`);
 
+
+// 4) 상단 상태바·하단 내비게이션 바 뒤를 게임 배경색(남색)으로: 흰 띠 제거, 아이콘은 밝게
+const resDir = path.join(root, 'app/src/main/res');
+fs.writeFileSync(path.join(resDir, 'values/fp_colors.xml'), `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="fp_window_bg">#0A1830</color>\n</resources>\n`);
+const stylesPath = path.join(resDir, 'values/styles.xml');
+let st = fs.readFileSync(stylesPath, 'utf8');
+if (!st.includes('fp_window_bg')) {
+  const items = `        <item name="android:windowBackground">@color/fp_window_bg</item>
+        <item name="android:statusBarColor">@color/fp_window_bg</item>
+        <item name="android:navigationBarColor">@color/fp_window_bg</item>
+        <item name="android:windowLightStatusBar">false</item>
+`;
+  st = st.replace(/(<style name="AppTheme\.NoActionBar"[^>]*>\n)/, `$1${items}`);
+  must(st.includes('fp_window_bg'), '테마 배경색 설정 실패');
+  fs.writeFileSync(stylesPath, st);
+}
+
 console.log(`[patch-android] AdMob 앱 ID: ${admobAppId}${admobAppId === TEST_ADMOB_APP_ID ? ' (테스트용)' : ''}`);
 console.log(`[patch-android] versionCode ${versionCode}, versionName ${versionName}, 서명 ${env.KEYSTORE_FILE ? '있음' : '없음'}`);
