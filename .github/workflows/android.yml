@@ -98,10 +98,12 @@ jobs:
           npx cap add android
           npx @capacitor/assets generate --android --iconBackgroundColor '#0a1830' --iconBackgroundColorDark '#0a1830' --splashBackgroundColor '#0a1830' --splashBackgroundColorDark '#0a1830'
 
+      - name: 버전 코드 정하기 (다시 실행해도 겹치지 않게 실행번호×10 + 시도횟수)
+        run: echo "VERSION_CODE=$(( GITHUB_RUN_NUMBER * 10 + GITHUB_RUN_ATTEMPT ))" >> "$GITHUB_ENV"
+
       - name: 광고 ID · 권한 · 버전 · 서명 설정
         env:
           ADMOB_APP_ID: ${{ vars.ADMOB_APP_ID }}
-          VERSION_CODE: ${{ github.run_number }}
           VERSION_NAME: ${{ inputs.version_name }}
           KEYSTORE_FILE: ${{ runner.temp }}/upload-keystore.jks
         run: node scripts/patch-android.mjs
@@ -122,8 +124,8 @@ jobs:
       - name: 결과 이름 정리
         run: |
           mkdir -p out
-          cp android/app/build/outputs/bundle/release/app-release.aab "out/fireflypath-${{ inputs.version_name }}-vc${{ github.run_number }}.aab"
-          cp android/app/build/outputs/apk/release/app-release.apk "out/fireflypath-${{ inputs.version_name }}-vc${{ github.run_number }}.apk"
+          cp android/app/build/outputs/bundle/release/app-release.aab "out/fireflypath-${{ inputs.version_name }}-vc${VERSION_CODE}.aab"
+          cp android/app/build/outputs/apk/release/app-release.apk "out/fireflypath-${{ inputs.version_name }}-vc${VERSION_CODE}.apk"
           ls -la out
 
       - uses: actions/upload-artifact@v4
