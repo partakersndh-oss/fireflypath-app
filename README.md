@@ -1,7 +1,7 @@
 # 반딧불 길잡이 (Firefly Path) — 안드로이드 빌드 저장소
 
 - 패키지 이름(앱 ID): `com.uprising.fireflypath` (바꿀 수 없음)
-- 게임 파일: `www/index.html` (현재 FIREFLY_PATH_v138)
+- 게임 파일: `www/index.html` (현재 FIREFLY_PATH_v158 — 실제 광고, 정식 출시용)
 - 빌드: GitHub Actions가 `.aab`(구글 플레이 업로드용)와 `.apk`(휴대폰 설치용)를 만듭니다.
 
 ## 폴더 구성

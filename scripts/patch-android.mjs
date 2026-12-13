@@ -5,7 +5,8 @@ import path from 'node:path';
 
 const TEST_ADMOB_APP_ID = 'ca-app-pub-3940256099942544~3347511713'; // 구글 공식 테스트 앱 ID
 const env = process.env;
-const admobAppId = (env.ADMOB_APP_ID || '').trim() || TEST_ADMOB_APP_ID;
+const RELEASE_ADMOB_APP_ID = 'ca-app-pub-3371973556973091~8479632841'; // 실제 AdMob 앱 (Firefly Path) — 게임 HTML ADS_CFG.release와 같은 앱
+const admobAppId = (env.ADMOB_APP_ID || '').trim() || RELEASE_ADMOB_APP_ID;
 const versionCode = parseInt(env.VERSION_CODE || '1', 10);
 const versionName = (env.VERSION_NAME || '1.0.0').trim();
 if (!/^ca-app-pub-\d+~\d+$/.test(admobAppId)) throw new Error('ADMOB_APP_ID 형식이 틀렸어요 (ca-app-pub-숫자~숫자): ' + admobAppId);
