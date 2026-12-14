@@ -74,17 +74,27 @@ exports.submitLeague = onRequest({ region: REGION, cors: true, memory: '128MiB' 
     const pSnap = await tx.get(playerRef);
     const p = pSnap.exists ? pSnap.data() : null;
     const sameSeason = !!(p && p.season === season);
-    const tier = p && typeof p.tier === 'number' ? p.tier : 0;   // 서버가 들고 있는 티어가 항상 우선
-    const existingGroupId = sameSeason ? (p.groupId || null) : null;
+    /* v2: 서버가 단계를 확정하기 전(첫 등록, 또는 v1에서 브론즈로 잘못 등록된 뒤 정산 전)에는
+       앱에 있던 리그 단계를 한 번만 이어받고, 그 뒤로는 서버 단계(주간 정산 결과)가 항상 우선 */
+    const synced = !!(p && (p.tierSync || p.lastTier !== undefined));
+    const tier = synced && typeof p.tier === 'number' ? p.tier : tierReq;
+    const oldGroupId = sameSeason ? (p.groupId || null) : null;
+    const regroup = !!(oldGroupId && p.tier !== tier);          // 단계가 바뀌면 그 단계의 그룹으로 다시 배정
+    const existingGroupId = regroup ? null : oldGroupId;
     const days = (sameSeason && p.days) ? { ...p.days } : {};
     days[b.day] = dayLp;
     const top5 = Object.values(days).sort((x, y) => y - x).slice(0, TOPDAYS);
     const lp = top5.reduce((x, y) => x + y, 0);
-    const patch = { season, tier, days, lp, lq, w, d, av, updatedAt: Date.now() };
+    const patch = { season, tier, tierSync: true, days, lp, lq, w, d, av, updatedAt: Date.now() };
     if (existingGroupId) patch.groupId = existingGroupId;
     tx.set(playerRef, patch, { merge: true });
-    return { tier, groupId: existingGroupId, lp };
+    return { tier, groupId: existingGroupId, lp, oldGroupId: regroup ? oldGroupId : null };
   });
+
+  if (result.oldGroupId) {
+    await db.collection('groups').doc(result.oldGroupId)
+      .update({ [`members.${uid}`]: admin.firestore.FieldValue.delete() }).catch(() => {});
+  }
 
   let groupId = result.groupId;
   if (!groupId) {
@@ -117,7 +127,7 @@ exports.weeklySettle = onSchedule({ schedule: '5 0 * * 1', timeZone: 'UTC', regi
       let nextTier = tier;
       if (r.lp > 0 && rank <= UP[tier]) nextTier = Math.min(TIERS - 1, tier + 1);
       else if (r.lp > 0 && DOWN[tier] && rank > total - DOWN[tier]) nextTier = Math.max(0, tier - 1);
-      batch.set(db.collection('leaguePlayers').doc(r.uid), { tier: nextTier, lastRank: rank, lastTier: tier }, { merge: true });
+      batch.set(db.collection('leaguePlayers').doc(r.uid), { tier: nextTier, tierSync: true, lastRank: rank, lastTier: tier }, { merge: true });
       n++;
       if (n >= 400) await flush();
     }
