@@ -20,6 +20,19 @@ service cloud.firestore {
         && request.resource.data.pc is string && request.resource.data.pc.matches('^[A-Z2-9]{8}$');
       allow delete: if false;
     }
+    // 주간 리그: 점수 검증·그룹 배정·승급강등은 Cloud Functions(Admin SDK, 규칙 우회)에서만 쓰기.
+    // 클라이언트는 자기 문서 읽기(그룹 번호 확인)와 그룹 문서 읽기(순위표)만 가능.
+    match /leaguePlayers/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+    match /groups/{groupId} {
+      allow get: if request.auth != null;
+      allow write: if false;
+    }
+    match /groupCounters/{id} {
+      allow read, write: if false;
+    }
     match /{document=**} {
       allow read, write: if false;
     }
