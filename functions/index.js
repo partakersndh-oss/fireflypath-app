@@ -61,7 +61,6 @@ exports.submitLeague = onRequest({ region: REGION, cors: true, memory: '128MiB' 
   const season = currentSeason();                 // 서버 기준 '지금' 시즌만 인정 (조작 방지)
   if (clampInt(b.season, 0, 1e6) !== season) return res.status(400).json({ error: 'season' });
   if (!isDayKey(b.day)) return res.status(400).json({ error: 'day' });
-  const tierReq = clampInt(b.tier, 0, TIERS - 1);
   const dayLp = clampInt(b.dayLp, 0, 60);          // LG.DAILY_CAP
   const lq = clampInt(b.lq, 0, 30);                // 레벨 최고점 3개 합 보조지표, 느슨한 상한
   const w = clampInt(b.w, 0, 49);
@@ -74,10 +73,10 @@ exports.submitLeague = onRequest({ region: REGION, cors: true, memory: '128MiB' 
     const pSnap = await tx.get(playerRef);
     const p = pSnap.exists ? pSnap.data() : null;
     const sameSeason = !!(p && p.season === season);
-    /* v2: 서버가 단계를 확정하기 전(첫 등록, 또는 v1에서 브론즈로 잘못 등록된 뒤 정산 전)에는
-       앱에 있던 리그 단계를 한 번만 이어받고, 그 뒤로는 서버 단계(주간 정산 결과)가 항상 우선 */
-    const synced = !!(p && (p.tierSync || p.lastTier !== undefined));
-    const tier = synced && typeof p.tier === 'number' ? p.tier : tierReq;
+    /* v3: 출시 시즌 — 모든 플레이어는 브론즈에서 시작. 앱이 보낸 단계는 믿지 않고,
+       서버 주간 정산(tierSync2)으로 정해진 단계만 사용. v2에서 앱 단계를 이어받은 기록도 브론즈로 되돌림 */
+    const synced = !!(p && p.tierSync2);
+    const tier = synced && typeof p.tier === 'number' ? p.tier : 0;
     const oldGroupId = sameSeason ? (p.groupId || null) : null;
     const regroup = !!(oldGroupId && p.tier !== tier);          // 단계가 바뀌면 그 단계의 그룹으로 다시 배정
     const existingGroupId = regroup ? null : oldGroupId;
@@ -85,7 +84,7 @@ exports.submitLeague = onRequest({ region: REGION, cors: true, memory: '128MiB' 
     days[b.day] = dayLp;
     const top5 = Object.values(days).sort((x, y) => y - x).slice(0, TOPDAYS);
     const lp = top5.reduce((x, y) => x + y, 0);
-    const patch = { season, tier, tierSync: true, days, lp, lq, w, d, av, updatedAt: Date.now() };
+    const patch = { season, tier, tierSync2: true, days, lp, lq, w, d, av, updatedAt: Date.now() };
     if (existingGroupId) patch.groupId = existingGroupId;
     tx.set(playerRef, patch, { merge: true });
     return { tier, groupId: existingGroupId, lp, oldGroupId: regroup ? oldGroupId : null };
@@ -127,7 +126,7 @@ exports.weeklySettle = onSchedule({ schedule: '5 0 * * 1', timeZone: 'UTC', regi
       let nextTier = tier;
       if (r.lp > 0 && rank <= UP[tier]) nextTier = Math.min(TIERS - 1, tier + 1);
       else if (r.lp > 0 && DOWN[tier] && rank > total - DOWN[tier]) nextTier = Math.max(0, tier - 1);
-      batch.set(db.collection('leaguePlayers').doc(r.uid), { tier: nextTier, tierSync: true, lastRank: rank, lastTier: tier }, { merge: true });
+      batch.set(db.collection('leaguePlayers').doc(r.uid), { tier: nextTier, tierSync2: true, lastRank: rank, lastTier: tier }, { merge: true });
       n++;
       if (n >= 400) await flush();
     }
