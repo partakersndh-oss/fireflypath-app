@@ -50,7 +50,7 @@ async function assignGroup(season, tier) {
   });
 }
 
-exports.submitLeague = onRequest({ region: REGION, cors: true, memory: '128MiB' }, async (req, res) => {
+exports.submitLeague = onRequest({ region: REGION, cors: true, memory: '256MiB' }, async (req, res) => {
   cors(res);
   if (req.method === 'OPTIONS') return res.status(204).send('');
   if (req.method !== 'POST') return res.status(405).json({ error: 'method' });
