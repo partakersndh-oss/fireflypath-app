@@ -21,7 +21,9 @@ const TOPDAYS = 5;
 const currentSeason = () => Math.floor((Date.now() - EPOCH) / SEASON_MS);
 
 const clampInt = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.floor(Number(v) || 0)));
-const isDayKey = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
+/* 앱의 날짜 키는 UTC 기준 8자리 숫자 yyyymmdd (utcKey). 문자열 '20261215'도 허용 */
+const isDayKey = s => /^\d{8}$/.test(String(s));
+const inSeason = (k, season) => { if (!isDayKey(k)) return false; const n = +k, t = Date.UTC((n / 10000) | 0, ((n / 100) | 0) % 100 - 1, n % 100), st = EPOCH + season * SEASON_MS; return t >= st && t < st + SEASON_MS; };
 
 function cors(res) {
   res.set('Access-Control-Allow-Origin', '*');
@@ -63,9 +65,9 @@ exports.submitLeague = onRequest({ region: REGION, cors: true, memory: '256MiB' 
   if (!isDayKey(b.day)) return res.status(400).json({ error: 'day' });
   const dayLp = clampInt(b.dayLp, 0, 600);         // 하루 최대 ≈ 10판 × 판당 최대 54점 + 오늘의 밤 8점 ≈ 550 → 여유 600
   const lq = clampInt(b.lq, 0, 200);               // 레벨 최고점 3개 합(≤ 162)
-  const w = clampInt(b.w, 0, 49);
+  const w = clampInt(b.w, 0, 39);                  // 이름 단어 RK_N = 40
   const d = clampInt(b.d, 10, 99);
-  const av = clampInt(b.av, 0, 11);
+  const av = clampInt(b.av, 0, 99);                // 아바타 AV_N = 100
 
   const playerRef = db.collection('leaguePlayers').doc(uid);
 
@@ -81,7 +83,9 @@ exports.submitLeague = onRequest({ region: REGION, cors: true, memory: '256MiB' 
     const regroup = !!(oldGroupId && p.tier !== tier);          // 단계가 바뀌면 그 단계의 그룹으로 다시 배정
     const existingGroupId = regroup ? null : oldGroupId;
     const days = (sameSeason && p.days) ? { ...p.days } : {};
-    days[b.day] = dayLp;
+    /* v4: 앱이 이번 시즌 날짜별 점수를 통째로 보내면(전송 실패로 빠진 날 복구) 날짜마다 큰 값을 남김 */
+    const sent = Object.assign({}, b.days && typeof b.days === 'object' ? b.days : {}, { [String(b.day)]: b.dayLp });
+    for (const k of Object.keys(sent).slice(0, 20)) { if (!inSeason(k, season)) continue; const v = clampInt(sent[k], 0, 600); if (!(days[k] >= v)) days[k] = v; }
     const top5 = Object.values(days).sort((x, y) => y - x).slice(0, TOPDAYS);
     const lp = top5.reduce((x, y) => x + y, 0);
     const patch = { season, tier, tierSync2: true, days, lp, lq, w, d, av, updatedAt: Date.now() };
