@@ -16,11 +16,14 @@ jobs:
       - name: Firestore summary
         env: { GOOGLE_APPLICATION_CREDENTIALS: /tmp/sa.json, NODE_PATH: functions/node_modules }
         run: node tools/diag.js
+      - name: End-to-end submit test
+        env: { GOOGLE_APPLICATION_CREDENTIALS: /tmp/sa.json, NODE_PATH: functions/node_modules }
+        run: node tools/e2e.js
       - name: submitLeague logs (last 24h)
         run: |
           gcloud auth activate-service-account --key-file=/tmp/sa.json --quiet
           gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name="submitleague"' \
-            --project fireflypath-eac6f --freshness=1d --limit 60 \
+            --project fireflypath-eac6f --freshness=15m --limit 15 \
             --format='table(timestamp, httpRequest.status, httpRequest.requestMethod, severity, textPayload)' || true
       - name: Clean
         if: always()
