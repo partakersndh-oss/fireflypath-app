@@ -103,7 +103,7 @@ jobs:
 
       - name: 광고 ID · 권한 · 버전 · 서명 설정
         env:
-          ADMOB_APP_ID: ${{ vars.ADMOB_APP_ID }}
+          ADMOB_APP_ID: ${{ vars.ADMOB_APP_ID || 'ca-app-pub-3371973556973091~8479632841' }}  # 실제 AdMob 앱 ID (비밀 아님)
           VERSION_NAME: ${{ inputs.version_name }}
           KEYSTORE_FILE: ${{ runner.temp }}/upload-keystore.jks
         run: node scripts/patch-android.mjs
