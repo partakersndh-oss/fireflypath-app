@@ -6,7 +6,7 @@ const EPOCH = Date.UTC(2024, 0, 1), season = Math.floor((Date.now() - EPOCH) / (
   const a = await (await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${KEY}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ returnSecureToken: true }) })).json();
   const uid = a.localId; console.log('익명 로그인', uid ? 'OK' : 'FAIL');
   const r = await fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + a.idToken, Origin: 'https://localhost' },
-    body: JSON.stringify({ season, tier: 3, day, dayLp: 42, lq: 5, n: 2, salt: 1, w: 3, d: 42, av: 2 }) });
+    body: JSON.stringify({ season, tier: 3, day, dayLp: 144, lq: 60, n: 2, salt: 1, w: 3, d: 42, av: 2 }) });
   console.log('submitLeague HTTP', r.status, await r.text(), 'CORS', r.headers.get('access-control-allow-origin'));
   const p = (await db.collection('leaguePlayers').doc(uid).get()).data(); console.log('저장된 문서', JSON.stringify(p));
   const g = p && p.groupId ? (await db.collection('groups').doc(p.groupId).get()).data() : null; console.log('그룹', p && p.groupId, '인원', g ? Object.keys(g.members).length : 0);

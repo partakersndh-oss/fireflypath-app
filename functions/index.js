@@ -61,8 +61,8 @@ exports.submitLeague = onRequest({ region: REGION, cors: true, memory: '256MiB' 
   const season = currentSeason();                 // 서버 기준 '지금' 시즌만 인정 (조작 방지)
   if (clampInt(b.season, 0, 1e6) !== season) return res.status(400).json({ error: 'season' });
   if (!isDayKey(b.day)) return res.status(400).json({ error: 'day' });
-  const dayLp = clampInt(b.dayLp, 0, 60);          // LG.DAILY_CAP
-  const lq = clampInt(b.lq, 0, 30);                // 레벨 최고점 3개 합 보조지표, 느슨한 상한
+  const dayLp = clampInt(b.dayLp, 0, 600);         // 하루 최대 ≈ 10판 × 판당 최대 54점 + 오늘의 밤 8점 ≈ 550 → 여유 600
+  const lq = clampInt(b.lq, 0, 200);               // 레벨 최고점 3개 합(≤ 162)
   const w = clampInt(b.w, 0, 49);
   const d = clampInt(b.d, 10, 99);
   const av = clampInt(b.av, 0, 11);
