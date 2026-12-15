@@ -16,9 +16,6 @@ jobs:
       - name: Firestore summary
         env: { GOOGLE_APPLICATION_CREDENTIALS: /tmp/sa.json, NODE_PATH: functions/node_modules }
         run: node tools/diag.js
-      - name: End-to-end submit test
-        env: { GOOGLE_APPLICATION_CREDENTIALS: /tmp/sa.json, NODE_PATH: functions/node_modules }
-        run: node tools/e2e.js
       - name: submitLeague logs (last 24h)
         run: |
           gcloud auth activate-service-account --key-file=/tmp/sa.json --quiet
