@@ -1,0 +1,27 @@
+name: Diagnose league server (read-only)
+on: { workflow_dispatch: {} }
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: Install
+        working-directory: functions
+        run: npm install --silent
+      - name: Key
+        run: echo "$SA" > /tmp/sa.json
+        env: { SA: "${{ secrets.FIREBASE_SERVICE_ACCOUNT }}" }
+      - name: Firestore summary
+        env: { GOOGLE_APPLICATION_CREDENTIALS: /tmp/sa.json, NODE_PATH: functions/node_modules }
+        run: node tools/diag.js
+      - name: submitLeague logs (last 24h)
+        run: |
+          gcloud auth activate-service-account --key-file=/tmp/sa.json --quiet
+          gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name="submitleague"' \
+            --project fireflypath-eac6f --freshness=1d --limit 60 \
+            --format='table(timestamp, httpRequest.status, httpRequest.requestMethod, severity, textPayload)' || true
+      - name: Clean
+        if: always()
+        run: rm -f /tmp/sa.json
