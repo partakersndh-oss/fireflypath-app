@@ -20,6 +20,27 @@ const SEASON_MS = 7 * 864e5;
 const TOPDAYS = 5;
 const currentSeason = () => Math.floor((Date.now() - EPOCH) / SEASON_MS);
 
+/* v170 연습 상대(AI) — 앱과 서버가 똑같이 계산하는 공용 코드 (같은 그룹 ID → 같은 AI · 같은 점수)
+   그룹 정원(다이아 20 · 그 외 25)에서 실제 참가자 수를 뺀 만큼만 AI가 채움. 사람이 들어오면 뒤쪽 AI부터 빠짐 */
+const AI_MEAN = [375, 550, 725, 900, 1075];
+function aiHash(str) { let h = 2166136261 >>> 0; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h; }
+function aiRng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function aiBots(groupId, tier, nReal) {
+  const size = tier === 4 ? 20 : 25, nb = Math.max(0, size - Math.max(1, nReal | 0)), R = aiRng(aiHash('ai:' + groupId)), out = [];
+  const mean = AI_MEAN[Math.max(0, Math.min(4, tier | 0))];
+  for (let i = 0; i < nb; i++) {
+    const q = (i * 0.6180339887 + 0.31) % 1;
+    const T = Math.round(mean * (0.1 + 1.45 * Math.pow(q, 1.1) * (0.9 + R() * 0.2)));
+    const w = []; let sum = 0;
+    for (let k = 0; k < 28; k++) { const act = (k % 4 === 1 || k % 4 === 2) ? 1 : 0.35, x = (R() < 0.16 ? 0 : 1) * act * (0.4 + R() * 1.2); w.push(x); sum += x; }
+    if (sum <= 0) { w[6] = 1; sum = 1; }
+    const C = [0]; for (let k = 0; k < 28; k++) C.push(C[k] + w[k] / sum);
+    out.push({ k: i, T, C });
+  }
+  return out;
+}
+function aiLp(b, f) { if (f >= 1) return b.T; f = Math.max(0, f); const x = f * 28, k = Math.min(27, Math.floor(x)), fr = x - k; return Math.floor(b.T * (b.C[k] + fr * (b.C[k + 1] - b.C[k]))); }
+
 const clampInt = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.floor(Number(v) || 0)));
 /* 앱의 날짜 키는 UTC 기준 8자리 숫자 yyyymmdd (utcKey). 문자열 '20261215'도 허용 */
 const isDayKey = s => /^\d{8}$/.test(String(s));
@@ -123,10 +144,13 @@ exports.weeklySettle = onSchedule({ schedule: '5 0 * * 1', timeZone: 'UTC', regi
     const data = g.data();
     const tier = data.tier, members = data.members || {};
     const rows = Object.entries(members).map(([uid, m]) => ({ uid, lp: m.lp || 0 }));
-    rows.sort((a, b) => b.lp - a.lp);
+    /* v5: 빈자리는 연습 상대(AI)로 채워서 순위 계산 — 앱 화면과 같은 공식(aiBots, 시즌 끝 점수) */
+    for (const b of aiBots(g.id, tier, rows.length)) rows.push({ uid: null, ai: true, lp: aiLp(b, 1) });
+    rows.sort((a, b) => b.lp - a.lp || (a.ai ? 1 : 0) - (b.ai ? 1 : 0));
     const total = rows.length;
     for (let i = 0; i < rows.length; i++) {
       const r = rows[i], rank = i + 1;
+      if (r.ai) continue;
       let nextTier = tier;
       if (r.lp > 0 && rank <= UP[tier]) nextTier = Math.min(TIERS - 1, tier + 1);
       else if (r.lp > 0 && DOWN[tier] && rank > total - DOWN[tier]) nextTier = Math.max(0, tier - 1);
