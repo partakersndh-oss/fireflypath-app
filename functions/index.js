@@ -89,6 +89,7 @@ exports.submitLeague = onRequest({ region: REGION, cors: true, memory: '256MiB' 
   const w = clampInt(b.w, 0, 39);                  // 이름 단어 RK_N = 40
   const d = clampInt(b.d, 10, 99);
   const av = clampInt(b.av, 0, 99);                // 아바타 AV_N = 100
+  const cc = /^[A-Z]{2}$/.test(String(b.cc || '')) ? String(b.cc) : '';   // v6: 나라 코드(국기 표시용)
 
   const playerRef = db.collection('leaguePlayers').doc(uid);
 
@@ -110,6 +111,7 @@ exports.submitLeague = onRequest({ region: REGION, cors: true, memory: '256MiB' 
     const top5 = Object.values(days).sort((x, y) => y - x).slice(0, TOPDAYS);
     const lp = top5.reduce((x, y) => x + y, 0);
     const patch = { season, tier, tierSync2: true, days, lp, lq, w, d, av, updatedAt: Date.now() };
+    if (cc) patch.cc = cc;
     if (existingGroupId) patch.groupId = existingGroupId;
     tx.set(playerRef, patch, { merge: true });
     return { tier, groupId: existingGroupId, lp, oldGroupId: regroup ? oldGroupId : null };
@@ -128,7 +130,7 @@ exports.submitLeague = onRequest({ region: REGION, cors: true, memory: '256MiB' 
 
   await db.collection('groups').doc(groupId).set({
     season, tier: result.tier,
-    members: { [uid]: { w, d, av, lp: result.lp } }
+    members: { [uid]: Object.assign({ w, d, av, lp: result.lp }, cc ? { cc } : {}) }
   }, { merge: true });
 
   return res.json({ ok: true, season, tier: result.tier, groupId, lp: result.lp });

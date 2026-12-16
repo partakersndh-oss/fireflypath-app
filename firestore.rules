@@ -1,7 +1,7 @@
 rules_version = '2';
 // 반딧불 길잡이 전체 랭킹 규칙
 // - 로그인(익명)한 사용자만 읽기, 한 번에 최대 100개
-// - 자기 문서(global/{내 uid})만 쓰기, 정해진 7개 필드와 범위만 허용
+// - 자기 문서(global/{내 uid})만 쓰기, 정해진 8개 필드(cc=나라 코드 선택)와 범위만 허용
 // - 삭제는 앱에서 불가(삭제 요청은 이메일로 받아 콘솔에서 처리)
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -10,14 +10,15 @@ service cloud.firestore {
       allow list: if request.auth != null && request.query.limit <= 100;
       allow create, update: if request.auth != null
         && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['sc', 'lv', 'st', 'w', 'd', 'av', 'pc'])
+        && request.resource.data.keys().hasOnly(['sc', 'lv', 'st', 'w', 'd', 'av', 'pc', 'cc'])
         && request.resource.data.sc is int && request.resource.data.sc >= 0 && request.resource.data.sc <= 100000000
         && request.resource.data.lv is int && request.resource.data.lv >= 0 && request.resource.data.lv <= 7000
         && request.resource.data.st is int && request.resource.data.st >= 0 && request.resource.data.st <= 21000
         && request.resource.data.w is int && request.resource.data.w >= 0 && request.resource.data.w <= 39
         && request.resource.data.d is int && request.resource.data.d >= 10 && request.resource.data.d <= 99
         && request.resource.data.av is int && request.resource.data.av >= 0 && request.resource.data.av <= 99
-        && request.resource.data.pc is string && request.resource.data.pc.matches('^[A-Z2-9]{8}$');
+        && request.resource.data.pc is string && request.resource.data.pc.matches('^[A-Z2-9]{8}$')
+        && (!('cc' in request.resource.data) || (request.resource.data.cc is string && request.resource.data.cc.matches('^[A-Z]{2}$')));
       allow delete: if false;
     }
     // 주간 리그: 점수 검증·그룹 배정·승급강등은 Cloud Functions(Admin SDK, 규칙 우회)에서만 쓰기.
