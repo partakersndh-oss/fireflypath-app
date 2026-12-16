@@ -1,0 +1,30 @@
+name: Firebase Android app setup (one-time)
+on: { workflow_dispatch: {} }
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Key
+        run: echo "$SA" > /tmp/sa.json
+        env: { SA: "${{ secrets.FIREBASE_SERVICE_ACCOUNT }}" }
+      - name: Android app + google-services.json
+        env: { GOOGLE_APPLICATION_CREDENTIALS: /tmp/sa.json }
+        run: |
+          P=fireflypath-eac6f; PKG=com.uprising.fireflypath
+          npx -y firebase-tools@13 apps:list ANDROID --project $P --json > /tmp/apps.json || true
+          ID=$(node -e "const a=require('/tmp/apps.json').result||[];const x=a.find(v=>v.packageName==='$PKG');console.log(x?x.appId:'')")
+          if [ -z "$ID" ]; then
+            npx -y firebase-tools@13 apps:create ANDROID "Firefly Path Android" --package-name $PKG --project $P --json > /tmp/new.json
+            ID=$(node -e "console.log(require('/tmp/new.json').result.appId)")
+          fi
+          echo "ANDROID_APP_ID=$ID"
+          npx -y firebase-tools@13 apps:sdkconfig ANDROID $ID --project $P --out /tmp/google-services.json
+          echo "----- google-services.json -----"; cat /tmp/google-services.json; echo "-----"
+      - name: Google Analytics link status
+        run: |
+          gcloud auth activate-service-account --key-file=/tmp/sa.json --quiet
+          T=$(gcloud auth print-access-token)
+          curl -s -H "Authorization: Bearer $T" https://firebase.googleapis.com/v1beta1/projects/fireflypath-eac6f/analyticsDetails
+      - name: Clean
+        if: always()
+        run: rm -f /tmp/sa.json
