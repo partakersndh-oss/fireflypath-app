@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "294599393572",
+    "project_id": "fireflypath-eac6f",
+    "storage_bucket": "fireflypath-eac6f.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:294599393572:android:3e34fcbb4a3289bc9bf3b1",
+        "android_client_info": {
+          "package_name": "com.uprising.fireflypath"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCsj-vJZ5AADRva_1eA59AzEQ8JSBtE4nU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

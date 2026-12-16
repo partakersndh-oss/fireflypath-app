@@ -79,5 +79,8 @@ if (!st.includes('fp_window_bg')) {
   fs.writeFileSync(stylesPath, st);
 }
 
+// Firebase 분석: 설정 파일을 넣으면 Capacitor 템플릿이 google-services 플러그인을 자동 적용
+const gsSrc = path.resolve('android-config/google-services.json');
+if (fs.existsSync(gsSrc)) { fs.copyFileSync(gsSrc, path.join(root, 'app/google-services.json')); console.log('[patch-android] google-services.json 넣음 (Firebase 분석)'); }
 console.log(`[patch-android] AdMob 앱 ID: ${admobAppId}${admobAppId === TEST_ADMOB_APP_ID ? ' (테스트용)' : ''}`);
 console.log(`[patch-android] versionCode ${versionCode}, versionName ${versionName}, 서명 ${env.KEYSTORE_FILE ? '있음' : '없음'}`);
