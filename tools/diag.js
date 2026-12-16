@@ -9,4 +9,7 @@ const EPOCH = Date.UTC(2024, 0, 1), season = Math.floor((Date.now() - EPOCH) / (
   const gs = await db.collection('groups').get(); console.log('groups 문서 수', gs.size);
   gs.docs.forEach(g => { const x = g.data(); console.log(' -', g.id, 'season', x.season, 'tier', x.tier, 'members', Object.keys(x.members || {}).length); });
   const gl = await db.collection('global').get(); console.log('global(전체 랭킹) 문서 수', gl.size);
+  const byDay = {}; gl.docs.forEach(d => { const t = d.createTime ? d.createTime.toDate().toISOString().slice(0, 13) : '?'; byDay[t] = (byDay[t] || 0) + 1; });
+  console.log('global 최근 생성 시각별(UTC 시)', JSON.stringify(byDay));
+  const lvs = gl.docs.map(d => d.data().lv || 0).sort((a, b) => a - b); console.log('global 레벨 분포', JSON.stringify(lvs));
 })().catch(e => { console.error('ERR', e.message); process.exit(1); });
