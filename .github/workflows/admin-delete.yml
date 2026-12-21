@@ -1,0 +1,21 @@
+name: Admin delete bad global doc
+on: { workflow_dispatch: {} }
+jobs:
+  del:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: Install
+        working-directory: functions
+        run: npm install --silent
+      - name: Key
+        run: echo "$SA" > /tmp/sa.json
+        env: { SA: "${{ secrets.FIREBASE_SERVICE_ACCOUNT }}" }
+      - name: Delete
+        env: { GOOGLE_APPLICATION_CREDENTIALS: /tmp/sa.json, NODE_PATH: functions/node_modules }
+        run: node tools/delete_global.js
+      - name: Clean
+        if: always()
+        run: rm -f /tmp/sa.json
