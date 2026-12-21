@@ -16,6 +16,9 @@ jobs:
       - name: Firestore summary
         env: { GOOGLE_APPLICATION_CREDENTIALS: /tmp/sa.json, NODE_PATH: functions/node_modules }
         run: node tools/diag.js
+      - name: Suspicious global docs
+        env: { GOOGLE_APPLICATION_CREDENTIALS: /tmp/sa.json, NODE_PATH: functions/node_modules }
+        run: node tools/inspect.js
       - name: submitLeague logs (last 24h)
         run: |
           gcloud auth activate-service-account --key-file=/tmp/sa.json --quiet
