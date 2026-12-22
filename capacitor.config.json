@@ -13,6 +13,10 @@
     },
     "App": {
       "disableBackButtonHandler": true
+    },
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_firefly",
+      "iconColor": "#FFD84A"
     }
   }
 }

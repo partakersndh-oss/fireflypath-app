@@ -84,3 +84,24 @@ const gsSrc = path.resolve('android-config/google-services.json');
 if (fs.existsSync(gsSrc)) { fs.copyFileSync(gsSrc, path.join(root, 'app/google-services.json')); console.log('[patch-android] google-services.json 넣음 (Firebase 분석)'); }
 console.log(`[patch-android] AdMob 앱 ID: ${admobAppId}${admobAppId === TEST_ADMOB_APP_ID ? ' (테스트용)' : ''}`);
 console.log(`[patch-android] versionCode ${versionCode}, versionName ${versionName}, 서명 ${env.KEYSTORE_FILE ? '있음' : '없음'}`);
+
+// v178: 알림 아이콘(흰색 실루엣) — @capacitor/local-notifications smallIcon
+{
+  const dir = path.join(root, 'app/src/main/res/drawable'); fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'ic_stat_firefly.xml'), `<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+  <path android:fillColor="#FFFFFFFF" android:pathData="M12,9.5a4,4 0,1 1,0 8a4,4 0,1 1,0 -8z"/>
+  <path android:fillColor="#FFFFFFFF" android:pathData="M7.5,4.5c2.2,0 3.8,1.7 4,4c-2.3,0.4 -4.6,-0.5 -5.5,-2.2c-0.3,-0.9 0.4,-1.8 1.5,-1.8z"/>
+  <path android:fillColor="#FFFFFFFF" android:pathData="M16.5,4.5c-2.2,0 -3.8,1.7 -4,4c2.3,0.4 4.6,-0.5 5.5,-2.2c0.3,-0.9 -0.4,-1.8 -1.5,-1.8z"/>
+  <path android:fillColor="#FFFFFFFF" android:pathData="M12,19.3a1.5,1.5 0,1 1,0 3a1.5,1.5 0,1 1,0 -3z"/>
+</vector>`);
+  console.log('알림 아이콘 추가: ic_stat_firefly');
+}
+
+// v178: 알림은 정확한 시각이 필요 없음 → 플러그인의 SCHEDULE_EXACT_ALARM 권한 제거 (Play 정확한 알람 정책 신고 불필요)
+{
+  let mm = fs.readFileSync(manifestPath, 'utf8');
+  if (!mm.includes('xmlns:tools=')) mm = mm.replace('<manifest ', '<manifest xmlns:tools="http://schemas.android.com/tools" ');
+  if (!mm.includes('SCHEDULE_EXACT_ALARM')) mm = mm.replace('<uses-permission android:name="android.permission.INTERNET" />', '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />');
+  must(mm.includes('SCHEDULE_EXACT_ALARM'), 'SCHEDULE_EXACT_ALARM 제거 설정 실패');
+  fs.writeFileSync(manifestPath, mm); console.log('SCHEDULE_EXACT_ALARM 제거');
+}
