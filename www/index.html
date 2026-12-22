@@ -8680,8 +8680,8 @@ function consume(kind) { // 무료를 먼저, 없으면 유료
   if (P[f] > 0) { P[f]--; return true; } if (P[pf] > 0) { P[pf]--; return true; } return false;
 }
 function recordClear(id, stars) { stars = Math.max(1, Math.min(3, stars)); const b = P.stars[id - 1]; if (stars > b) { P.stars[id - 1] = stars; return stars - b; } return 0; }
-const gapFor = id => id % 2 === 0 ? 3 : 4;
-function shouldInterstitial(id, since, removeAds, failBefore) { if (removeAds || id < 11 || failBefore >= 2) return false; return since >= gapFor(id); }
+const AD_FIRST_LV = 5; const gapFor = id => id % 2 === 0 ? 3 : 4;
+function shouldInterstitial(id, since, removeAds, failBefore) { if (removeAds || id < AD_FIRST_LV || failBefore >= 2) return false; /* v176: 전면 광고 시작 11 → 5 레벨 */ return since >= gapFor(id); }
 
 /* 상점: 검증 → 주문 번호로 1회 지급 → 저장 (Unity 코어 Shop.ApplyPurchase와 같은 규칙) */
 const owned = id => id === 'fp_remove_ads' ? P.removeAds : id === 'fp_premium_skins' ? P.premium : false;
