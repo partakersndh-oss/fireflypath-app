@@ -12,7 +12,7 @@
       "style": "DARK"
     },
     "App": {
-      "disableBackButtonHandler": true
+      "disableBackButtonHandler": false
     },
     "LocalNotifications": {
       "smallIcon": "ic_stat_firefly",
